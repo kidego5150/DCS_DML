@@ -1,5 +1,14 @@
+local version = "3.3.3"
+if dcsCommon and (dcsCommon.version ~= version or dcsCommon.loaded) then
+	if dcsCommon.version ~= version then
+		trigger.action.outText("DML: dcsCommon " .. tostring(dcsCommon.version) ..
+			" is already loaded. Skipping " .. version .. ".", 30)
+	end
+	return
+end
+
 dcsCommon = {}
-dcsCommon.version = "3.3.2"
+dcsCommon.version = version
 --[[-- VERSION HISTORY 
 3.0.0  - removed bad bug in stringStartsWith, only relevant if caseSensitive is false 
        - point2text new intsOnly option 
@@ -51,24 +60,12 @@ dcsCommon.version = "3.3.2"
 	   - isHelo()
 	   - getAirbaseCat(aBase) returns 1 (heloport) if less than 1 runways 
 3.3.2  - new getLongestRWY()
+3.3.3  - handle an unavailable mission name and repeated script loads
 --]]--
 
 -- dcsCommon is a library of common lua functions 
 -- for easy access and simple mission programming
 -- (c) 2021 - 2025 by Christian Franz and cf/x AG
-
---
--- DCS API PATCHES FOR DCS-INTERNAL BUGS
---
-
-Group.getByNameBase = Group.getByName -- thanks, Dzsekeb(?)
-
-function Group.getByName(name) -- patch getByName to protect against empty groups 
-    local g = Group.getByNameBase(name)
-    if not g then return nil end
-    if g:getSize() == 0 then return nil end
-    return g
-end
 
 --
 -- DML FOUNDATION
@@ -3184,10 +3181,14 @@ function dcsCommon.latLon2Text(lat, lon)
 	return lat, lon  
 end
 
--- get mission name. If mission file name without ".miz"
+-- Get the mission filename without ".miz" when DCS makes it available.
 function dcsCommon.getMissionName()
-	local mn = net.dostring_in("gui", "return DCS.getMissionName()")
-	return mn
+	if not net or type(net.dostring_in) ~= "function" then return nil end
+	local ok, name = pcall(net.dostring_in, "gui", "return DCS.getMissionName()")
+	if ok and type(name) == "string" and name:find("%S") then
+		return name
+	end
+	return nil
 end
 
 function dcsCommon.numberArrayFromString(inString, default) -- moved from cfxZones
@@ -3989,3 +3990,14 @@ end
 -- hook into state saving to provide save data 
 world.setPersistenceHandler("dcsCommon", dcsCommon.saveHandler)
 trigger.action.outText("world.setPersistenceHandler set for dcsCommon", 30)
+
+-- Wrap the original lookup after initialization and keep its reference local.
+local getGroupByName = Group.getByName
+Group.getByNameBase = getGroupByName -- retain the original for callers using the alias
+function Group.getByName(name)
+	local group = getGroupByName(name)
+	if not group or group:getSize() == 0 then return nil end
+	return group
+end
+
+dcsCommon.loaded = true

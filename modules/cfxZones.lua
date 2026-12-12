@@ -1,5 +1,14 @@
+local version = "4.5.5"
+if cfxZones and (cfxZones.version ~= version or cfxZones.loaded) then
+	if cfxZones.version ~= version then
+		trigger.action.outText("DML: cfxZones " .. tostring(cfxZones.version) ..
+			" is already loaded. Skipping " .. version .. ".", 30)
+	end
+	return
+end
+
 cfxZones = {}
-cfxZones.version = "4.5.4" 
+cfxZones.version = version
 
 -- cf/x zone management module
 -- reads dcs zones and makes them accessible and mutable 
@@ -19,6 +28,7 @@ cfxZones.version = "4.5.4"
 		  - getSmokeColorStringFromZoneProperty() supports "?"
 		  - getSmokeColorNumberFromZoneProperty() supports "?"		
 -4.5.4    - new allObjectsInZone()
+-4.5.5    - preserve static-object links and skip repeated script loads
 		  
 --]]--
 
@@ -3378,8 +3388,7 @@ function cfxZones.updateMovingZones()
 			else --if aZone.linkName then  
 				-- always re-acquire linkedUnit via Unit.getByName()
 				-- this way we gloss over any replacements via spawns/clones 
-				aZone.linkedUnit = Unit.getByName(aZone.linkName)
-				if not aZone.linkUnit then aZone.linkUnit = StaticObject.getByName(aZone.linkName) end 
+				aZone.linkedUnit = Unit.getByName(aZone.linkName) or StaticObject.getByName(aZone.linkName)
 			end
 			
 			if aZone.linkedUnit then 
@@ -3412,7 +3421,7 @@ end
 function cfxZones.initLink(theZone)
 	theZone.linkBroken = true 
 	theZone.linkedUnit = nil 
-	theUnit = Unit.getByName(theZone.linkName) -- unit or static
+	local theUnit = Unit.getByName(theZone.linkName) -- unit or static
 	if not theUnit then theUnit = StaticObject.getByName(theZone.linkName) end 
 	if theUnit then
 		local dx = 0
@@ -3448,7 +3457,7 @@ end
 function dmlZone:initLink()
 	self.linkBroken = true 
 	self.linkedUnit = nil 
-	theUnit = Unit.getByName(self.linkName) -- unit or static 
+	local theUnit = Unit.getByName(self.linkName) -- unit or static
 	if not theUnit then theUnit = StaticObject.getByName(self.linkName) end 
 	if theUnit then
 		local dx = 0
@@ -3664,3 +3673,4 @@ end
 
 -- get everything rolling
 cfxZones.init()
+cfxZones.loaded = true

@@ -1,5 +1,5 @@
 persistence = {}
-persistence.version = "3.1.0"
+persistence.version = "3.1.1"
 persistence.ups = 1 -- once every 1 seconds 
 persistence.verbose = false 
 persistence.active = false 
@@ -26,6 +26,7 @@ persistence.requiredLibs = {
 	        vardump to log possible 
 	3.1.0 - validFor attribute -- timed gc 
 		  - persistence deallocs data after validFor seconds 
+	3.1.1 - require explicit save paths when DCS cannot provide the mission name
 			
 	PROVIDES LOAD/SAVE ABILITY TO MODULES
 	PROVIDES STANDALONE/HOSTED SERVER COMPATIBILITY
@@ -311,7 +312,7 @@ function persistence.missionStartDataLoad()
 			trigger.action.outText("+++persistence: no saved data, fresh start.", 30)
 		end
 		persistence.freshStart()
-		return 
+		return
 	end -- there was no data to load
 	
 	if theData["freshMaker"] then 
@@ -541,7 +542,7 @@ end
 function persistence.readConfigZone()
 	if not _G["lfs"] then 
 		trigger.action.outText("+++persistence: DCS currently not 'desanitized'. Persistence disabled", 30)
-		return 
+		return false
 	end
 	
 	local theZone = cfxZones.getZoneByName("persistenceConfig") 
@@ -550,6 +551,25 @@ function persistence.readConfigZone()
 		hasConfig = false 
 		theZone = cfxZones.createSimpleZone("persistenceConfig")
 	end 
+
+	local missionName = dcsCommon.getMissionName()
+	if missionName == "tempMission" then missionName = nil end
+	local defaultSaveFileName = missionName and (missionName .. " Data.txt") or ""
+	persistence.saveFileName = theZone:getStringFromZoneProperty("saveFileName", defaultSaveFileName)
+
+	if not hasConfig then
+		persistence.saveDir = "" -- legacy location when there is no config zone
+	elseif theZone:hasProperty("saveDir") then
+		persistence.saveDir = theZone:getStringFromZoneProperty("saveDir", "")
+	else
+		persistence.saveDir = missionName and (missionName .. " (data)")
+	end
+
+	if not persistence.saveDir or not persistence.saveFileName:find("%S") then
+		trigger.action.outText("+++persistence: No usable mission name or save path. " ..
+			"Set saveDir and saveFileName in persistenceConfig to enable persistence.", 30)
+		return false
+	end
 	
 	-- serverDir is the path from the server save directory, usually "Missions/".
     -- will be added to lfs.writedir() unless given a root attribute 
@@ -573,25 +593,8 @@ function persistence.readConfigZone()
 	persistence.serverDir = theZone:getStringFromZoneProperty("serverDir", "Missions\\")
 	persistence.sharedDir = "DML-Shared-Data\\" -- hard-wired!
 
-	if hasConfig then 
-		if theZone:hasProperty("saveDir") then 
-			persistence.saveDir = theZone:getStringFromZoneProperty("saveDir", "")
-		else 
-			-- local missname = net.dostring_in("gui", "return DCS.getMissionName()") .. " (data)"
-			persistence.saveDir = dcsCommon.getMissionName() .. " (data)"
-		end
-	else 
-		persistence.saveDir = "" -- save dir is to main mission 
-		-- so that when no config is present (standalone debugger)
-		-- this will not cause a separate save folder 
-	end
-	
 	if persistence.saveDir == "" and persistence.verbose then 
 		trigger.action.outText("*** WARNING: persistence is set to write to main mission directory!", 30)
-	end
-	
-	if theZone:hasProperty("saveFileName") then 
-		persistence.saveFileName = theZone:getStringFromZoneProperty("saveFileName", dcsCommon.getMissionName() .. " Data.txt")
 	end
 	
 	if theZone:hasProperty("versionID") then
@@ -622,7 +625,7 @@ function persistence.readConfigZone()
 	if persistence.verbose then 
 		trigger.action.outText("+++persistence: read config", 30)
 	end 
-	
+	return true
 end
 
 function persistence.GC()
@@ -646,18 +649,9 @@ function persistence.start()
 		return false 
 	end
 		
-	-- read config 
-	persistence.saveFileName = dcsCommon.getMissionName() .. " Data.txt"
-	persistence.readConfigZone()
-		
 	-- let's see it lfs and io are online 
 	persistence.active = false 
-	if (not _G["lfs"]) or (not lfs) then 
-		if persistence.verbose then 
-			trigger.action.outText("+++persistence requires 'lfs'", 30)
-		end
-		return false
-	end
+	if not persistence.readConfigZone() then return false end
 	if not _G["io"] then 
 		if persistence.verbose then 
 			trigger.action.outText("+++persistence requires 'io'", 30)

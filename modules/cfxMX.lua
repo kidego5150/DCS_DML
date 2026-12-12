@@ -1,5 +1,14 @@
+local version = "4.1.1"
+if cfxMX and cfxMX.version and (cfxMX.version ~= version or cfxMX.loaded) then
+	if cfxMX.version ~= version then
+		trigger.action.outText("DML: cfxMX " .. tostring(cfxMX.version) ..
+			" is already loaded. Skipping " .. version .. ".", 30)
+	end
+	return
+end
+
 cfxMX = {}
-cfxMX.version = "4.1.0"
+cfxMX.version = version
 cfxMX.verbose = false 
 --[[--
  Mission data decoder. Access to ME-built mission structures
@@ -25,6 +34,7 @@ cfxMX.verbose = false
    3.0.1 - new getClosestUnitToPoint()
    4.0.0 - support for DCS persistence API (start)
    4.1.0 - deeper support structs for DCS 'persistence' (save state)
+   4.1.1 - prevent repeated script loads from wrapping coalition.addGroup again
    
    
 --]]--
@@ -506,36 +516,36 @@ end
 function cfxMX.start()
 	-- see if we need to restore data or can use env.miz directly 
 	cfxMX.setupData()
-	world.setPersistenceHandler("cfxMX", cfxMX.saveHandler)
-	
 	cfxMX.createCrossReferences()
+	world.setPersistenceHandler("cfxMX", cfxMX.saveHandler)
 	if cfxMX.verbose then 
 		trigger.action.outText("cfxMX: "..#cfxMX.groupNamesByID .. " groups processed successfully", 30)
 	end
 	trigger.action.outText("cfxMX v." .. cfxMX.version .. " started.", 30)
 end
 
---
--- patch coalition.addGroup so we can record all units by name for their coalition
---
-coalition.mxAddGroup = coalition.addGroup -- save old 
+cfxMX.start()
+
+-- Record dynamically spawned units by wrapping the original group creation call.
+local addGroup = coalition.addGroup
+local missionIndex = cfxMX
+coalition.mxAddGroup = addGroup -- retain the original for callers using the alias
 
 function coalition.addGroup(cty, cat, data) -- patch addGroup to note all spawned units for DCS static switch-a-roo 
-    local g = coalition.mxAddGroup(cty, cat, data)
+    local g = addGroup(cty, cat, data)
     if not g then return nil end
 	local coa = coalition.getCountryCoalition(cty)
 	local units = g:getUnits()
 	local gName = g:getName() 
 	for idx, u in pairs(units) do 
-		uName = u:getName()
-		cfxMX.spawnedUnitCoaByName[uName] = coa
-		cfxMX.spawnedUnitCatByName[uName] = cat
-		cfxMX.spawnedUnitGroupNameByName[uName] = gName 
+		local uName = u:getName()
+		missionIndex.spawnedUnitCoaByName[uName] = coa
+		missionIndex.spawnedUnitCatByName[uName] = cat
+		missionIndex.spawnedUnitGroupNameByName[uName] = gName
 --		trigger.action.outText("MX: Unit <" .. uName .. "> spawned for coa <" .. coa .. ">", 30)
 	end 
     return g
 end
 
--- start 
-cfxMX.start()
+cfxMX.loaded = true
 

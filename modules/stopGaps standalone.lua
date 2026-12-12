@@ -1,5 +1,5 @@
 stopGap = {}
-stopGap.version = "1.2.0 STANDALONE"
+stopGap.version = "1.2.1 STANDALONE"
 stopGap.verbose = false 
 stopGap.ssbEnabled = true 
 stopGap.ignoreMe = "-sg"
@@ -39,6 +39,7 @@ stopGap.allNeutral = false -- make all stand-ins neutral
 	1.1.0 - kickTheDead option 
 	1.1.1 - filter "from runway" clients
 	1.2.0 - compatibility with DCS dynamic spawns
+	1.2.1 - keep the standalone mission index private to StopGap
 	
 	
 --]]--
@@ -51,7 +52,7 @@ stopGap.myGroups = {} -- for fast look-up of mx orig data
 -- in DCS, a group with one or more players only allocates when 
 -- the first player in the group enters the game. 
 --
-cfxMX = {} -- local copy of cfxMX mission data cross reference tool 
+local cfxMX = {} -- private mission index for standalone StopGap
 cfxMX.playerGroupByName = {} -- returns data only if a player is in group 
 cfxMX.countryByName ={} -- county of group named 
 

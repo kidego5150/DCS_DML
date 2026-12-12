@@ -1,5 +1,5 @@
 cfxSmokeZone = {}
-cfxSmokeZone.version = "3.0.1" 
+cfxSmokeZone.version = "3.0.2"
 cfxSmokeZone.requiredLibs = {
 	"dcsCommon", -- always
 	"cfxZones", -- Zones, of course 
@@ -10,6 +10,7 @@ cfxSmokeZone.requiredLibs = {
 	   - supports persistence 
 	   - code cleanup 
  3.0.1 - fixed data load error 
+ 3.0.2 - restore saved state for mixed-case zone names
 --]]--
 cfxSmokeZone.smokeZones = {}
 cfxSmokeZone.updateDelay = 5 * 60 -- every 5 minutes 
@@ -44,9 +45,9 @@ end
 
 function cfxSmokeZone.getSmokeZoneNamed(aName)
 	if not aName then return end 
-	local aName = string.upper(aName)
+	aName = string.upper(aName)
 	for idx, theZone in pairs(cfxSmokeZone.smokeZones) do 
-		if theZone.name == aName then return theZone end
+		if string.upper(theZone.name) == aName then return theZone end
 	end 
 	return nil 
 end
