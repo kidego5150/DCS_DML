@@ -1,5 +1,5 @@
 persistence = {}
-persistence.version = "3.1.1"
+persistence.version = "3.1.2"
 persistence.ups = 1 -- once every 1 seconds 
 persistence.verbose = false 
 persistence.active = false 
@@ -27,6 +27,7 @@ persistence.requiredLibs = {
 	3.1.0 - validFor attribute -- timed gc 
 		  - persistence deallocs data after validFor seconds 
 	3.1.1 - require explicit save paths when DCS cannot provide the mission name
+	3.1.2 - decline file-backed persistence when DCS JSON or logging APIs are unavailable
 			
 	PROVIDES LOAD/SAVE ABILITY TO MODULES
 	PROVIDES STANDALONE/HOSTED SERVER COMPATIBILITY
@@ -205,9 +206,8 @@ function persistence.saveText(theString, fileName, shared, append)
 end
 
 function persistence.saveTable(theTable, fileName, shared, append)
-	net.log("persistence: enter saveTable")
-
 	if not persistence.active then return false end 
+	net.log("persistence: enter saveTable")
 	if not fileName then return false end
 	if not theTable then return false end 
 	if not shared then shared = false end 
@@ -406,6 +406,7 @@ function persistence.saveSharedData()
 end
 
 function persistence.saveMissionData()
+	if not persistence.active then return end
 	local myData = {}
 	local allSharedData = {} -- organized by 'shared' name returned  
 	
@@ -483,20 +484,19 @@ end
 -- UPDATE 
 --
 function persistence.doSaveMission()
+	if not persistence.active then
+		if persistence.verbose then
+			trigger.action.outText("+++persistence: not active. Skipping save", 30)
+		end
+		return
+	end
 	net.log("persistence: start doSaveMission")
 	-- main save entry, also from API 
 	if persistence.verbose then 
 		trigger.action.outText("+++persistence: starting save", 30)
 	end
 	
-	if persistence.active then 
-		persistence.saveMissionData()
-	else 
-		if persistence.verbose then 
-			trigger.action.outText("+++persistence: not actice. skipping save", 30)
-		end
-		return 
-	end 
+	persistence.saveMissionData()
 	
 	if persistence.saveNotification then 
 		trigger.action.outText("+++persistence: mission saved to\n" .. persistence.missionDir .. persistence.saveFileName, 30)
@@ -656,6 +656,11 @@ function persistence.start()
 		if persistence.verbose then 
 			trigger.action.outText("+++persistence requires 'io'", 30)
 		end
+		return false
+	end
+	if not net or type(net.json2lua) ~= "function" or
+		type(net.lua2json) ~= "function" or type(net.log) ~= "function" then
+		trigger.action.outText("+++persistence: DCS JSON or logging API unavailable. Persistence disabled", 30)
 		return false
 	end
 	

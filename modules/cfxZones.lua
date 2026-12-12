@@ -1,13 +1,12 @@
-local version = "4.5.5"
-if cfxZones and (cfxZones.version ~= version or cfxZones.loaded) then
-	if cfxZones.version ~= version then
-		trigger.action.outText("DML: cfxZones " .. tostring(cfxZones.version) ..
-			" is already loaded. Skipping " .. version .. ".", 30)
-	end
+local version = "4.5.6"
+local previous = cfxZones
+if previous and previous.version == version and previous.loaded then
 	return
 end
+local previousZoneType = dmlZone
 
 cfxZones = {}
+local zoneLibrary = cfxZones
 cfxZones.version = version
 
 -- cf/x zone management module
@@ -29,6 +28,7 @@ cfxZones.version = version
 		  - getSmokeColorNumberFromZoneProperty() supports "?"		
 -4.5.4    - new allObjectsInZone()
 -4.5.5    - preserve static-object links and skip repeated script loads
+-4.5.6    - retire the previous zone update loop on replacement
 		  
 --]]--
 
@@ -3374,6 +3374,7 @@ end
 
 
 function cfxZones.updateMovingZones()
+	if cfxZones ~= zoneLibrary then return end -- this callback belongs to a replaced library
 	cfxZones.updateSchedule = timer.scheduleFunction(cfxZones.updateMovingZones, {}, timer.getTime() + 1/cfxZones.ups)
 	-- simply scan all cfx zones for the linkName property, and if present
 	-- update the zone's points
@@ -3672,5 +3673,16 @@ function cfxZones.init()
 end
 
 -- get everything rolling
-cfxZones.init()
+local initialized, initError = pcall(cfxZones.init)
+if not initialized then
+	if cfxZones.updateSchedule then timer.removeFunction(cfxZones.updateSchedule) end
+	cfxZones, dmlZone = previous, previousZoneType
+	error(initError, 0)
+end
+if previous and previous.updateSchedule then
+	timer.removeFunction(previous.updateSchedule)
+end
 cfxZones.loaded = true
+if previous and previous.version ~= version then
+	trigger.action.outText("DML: replaced cfxZones " .. tostring(previous.version) .. " with " .. version, 30)
+end

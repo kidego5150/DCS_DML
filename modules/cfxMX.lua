@@ -1,9 +1,6 @@
-local version = "4.1.1"
-if cfxMX and cfxMX.version and (cfxMX.version ~= version or cfxMX.loaded) then
-	if cfxMX.version ~= version then
-		trigger.action.outText("DML: cfxMX " .. tostring(cfxMX.version) ..
-			" is already loaded. Skipping " .. version .. ".", 30)
-	end
+local version = "4.1.2"
+local previous = cfxMX
+if previous and previous.version == version and previous.loaded then
 	return
 end
 
@@ -35,6 +32,7 @@ cfxMX.verbose = false
    4.0.0 - support for DCS persistence API (start)
    4.1.0 - deeper support structs for DCS 'persistence' (save state)
    4.1.1 - prevent repeated script loads from wrapping coalition.addGroup again
+   4.1.2 - replace a legacy copy without rewrapping its group creation call
    
    
 --]]--
@@ -527,8 +525,9 @@ end
 cfxMX.start()
 
 -- Record dynamically spawned units by wrapping the original group creation call.
-local addGroup = coalition.addGroup
+local addGroup = coalition.dmlOriginalAddGroup or (previous and coalition.mxAddGroup) or coalition.addGroup
 local missionIndex = cfxMX
+coalition.dmlOriginalAddGroup = addGroup
 coalition.mxAddGroup = addGroup -- retain the original for callers using the alias
 
 function coalition.addGroup(cty, cat, data) -- patch addGroup to note all spawned units for DCS static switch-a-roo 
@@ -548,4 +547,7 @@ function coalition.addGroup(cty, cat, data) -- patch addGroup to note all spawne
 end
 
 cfxMX.loaded = true
+if previous and previous.version ~= version then
+	trigger.action.outText("DML: replaced cfxMX " .. tostring(previous.version) .. " with " .. version, 30)
+end
 

@@ -1,9 +1,6 @@
-local version = "3.3.3"
-if dcsCommon and (dcsCommon.version ~= version or dcsCommon.loaded) then
-	if dcsCommon.version ~= version then
-		trigger.action.outText("DML: dcsCommon " .. tostring(dcsCommon.version) ..
-			" is already loaded. Skipping " .. version .. ".", 30)
-	end
+local version = "3.3.4"
+local previous = dcsCommon
+if previous and previous.version == version and previous.loaded then
 	return
 end
 
@@ -61,6 +58,7 @@ dcsCommon.version = version
 	   - getAirbaseCat(aBase) returns 1 (heloport) if less than 1 runways 
 3.3.2  - new getLongestRWY()
 3.3.3  - handle an unavailable mission name and repeated script loads
+3.3.4  - replace a legacy copy without rewrapping its group lookup
 --]]--
 
 -- dcsCommon is a library of common lua functions 
@@ -3992,7 +3990,8 @@ world.setPersistenceHandler("dcsCommon", dcsCommon.saveHandler)
 trigger.action.outText("world.setPersistenceHandler set for dcsCommon", 30)
 
 -- Wrap the original lookup after initialization and keep its reference local.
-local getGroupByName = Group.getByName
+local getGroupByName = Group.dmlOriginalGetByName or (previous and Group.getByNameBase) or Group.getByName
+Group.dmlOriginalGetByName = getGroupByName
 Group.getByNameBase = getGroupByName -- retain the original for callers using the alias
 function Group.getByName(name)
 	local group = getGroupByName(name)
@@ -4001,3 +4000,6 @@ function Group.getByName(name)
 end
 
 dcsCommon.loaded = true
+if previous and previous.version ~= version then
+	trigger.action.outText("DML: replaced dcsCommon " .. tostring(previous.version) .. " with " .. version, 30)
+end
